@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Installs the Telegram bridge as a launchd agent (macOS): starts at login, restarts on crash,
 # and always runs the newest installed plugin version (so plugin updates need no reinstall).
+# Asks for the bot token and chat id on first run. Use --reconfigure to enter new ones.
 set -euo pipefail
 
 LABEL="com.quoioln.claude-telegram-bridge"
@@ -23,20 +24,8 @@ CLAUDE_BIN_PATH="${CLAUDE_BIN:-$(command -v claude || true)}"
 [ -n "$CLAUDE_BIN_PATH" ] || echo "! claude not found in PATH; headless runs will fail until you set CLAUDE_BIN in $CONFIG"
 
 mkdir -p "$DATA_DIR" "$HOME/Library/LaunchAgents"
-if ! grep -q '^TG_BOT_TOKEN=.\+' "$CONFIG" 2>/dev/null || ! grep -q '^TG_CHAT_ID=.\+' "$CONFIG" 2>/dev/null; then
-  cat >&2 <<EOF
-✗ Missing credentials. Create $CONFIG first (keep the token out of chats and git):
-
-  mkdir -p "$DATA_DIR" && umask 077 && cat > "$CONFIG" <<'CFG'
-  TG_BOT_TOKEN=<token from @BotFather>
-  TG_CHAT_ID=<your numeric id from @userinfobot>
-  CFG
-
-Then re-run: bash "$SRC_DIR/scripts/install-macos.sh"
-EOF
-  exit 1
-fi
-chmod 600 "$CONFIG"
+# Ask for (or verify) the bot token and chat id: Terminal prompt, or a macOS dialog when there is no terminal.
+NODE_BIN="$NODE_BIN" bash "$SRC_DIR/scripts/configure.sh" "$@"
 
 # Launcher: picks the newest plugin version at every start, falls back to this checkout.
 cat > "$LAUNCHER" <<EOF

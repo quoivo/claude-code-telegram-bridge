@@ -23,33 +23,32 @@ grep '^TG_CHAT_ID=' ~/.claude/tg-bridge/config.env 2>/dev/null | sed 's/=.*/=<se
 On macOS, check the service with `launchctl list | grep claude-telegram-bridge`. On Windows, check for a running
 `node ... bridge.mjs` process.
 
-## 2. Credentials
+## 2. Credentials and background service
 
-Never ask the user to paste the bot token into the chat. Tell them to do this themselves:
+Never ask the user to paste the bot token into the chat, and never pass it on a command line you run. The scripts
+below collect it themselves.
 
-1. Create a bot with @BotFather (`/newbot`). Press **Start** in the new bot.
-2. Get their numeric user id from @userinfobot. It is the chat id.
-3. Create the config file in their own terminal:
+The user needs a bot from @BotFather (`/newbot`). That is all. The chat id can be detected automatically.
 
-   ```sh
-   mkdir -p ~/.claude/tg-bridge && umask 077 && cat > ~/.claude/tg-bridge/config.env <<'EOF'
-   TG_BOT_TOKEN=<token from BotFather>
-   TG_CHAT_ID=<numeric id>
-   EOF
-   ```
+- **macOS**: run `bash "${CLAUDE_PLUGIN_ROOT}/scripts/install-macos.sh"` with the Bash tool. With no terminal
+  attached, the script shows macOS dialog boxes:
+  1. A dialog for the bot token (hidden input).
+  2. A dialog for the chat id. Tell the user to leave it empty and send `/start` to the bot, and the id is detected.
 
-   On Windows they can instead use `setx TG_BOT_TOKEN ...` and `setx TG_CHAT_ID ...`.
+  It checks both with Telegram, sends a test message, and saves them to `~/.claude/tg-bridge/config.env` (mode 600).
+  Then it installs a launchd agent that starts at login, restarts if it crashes, and always runs the newest installed
+  plugin version.
 
-Optional keys in the same file: `TG_BRIDGE_ROOT` (base folder for headless runs, default home) and
-`TG_BRIDGE_MODE` (headless permission mode, default `default`).
+  Tell the user to watch for the dialogs before you run it. Add `--reconfigure` to replace saved credentials. Logs are
+  in `~/.claude/tg-bridge/bridge.log`. Uninstall with `bash "${CLAUDE_PLUGIN_ROOT}/scripts/uninstall-macos.sh"`.
+- **Linux**: Linux has no dialog, so the user runs `bash "${CLAUDE_PLUGIN_ROOT}/scripts/configure.sh"` in their own
+  terminal (they can type `! bash ...` here only if it is interactive; otherwise a separate terminal). Then run
+  `node "${CLAUDE_PLUGIN_ROOT}/bridge.mjs"` under systemd `--user`, tmux or similar.
+- **Windows**: the user runs `setx TG_BOT_TOKEN ...` and `setx TG_CHAT_ID ...` themselves (the id comes from
+  @userinfobot). Then run `"${CLAUDE_PLUGIN_ROOT}/start-bridge.cmd"`, for example from Task Scheduler at logon.
 
-## 3. Run the bridge in the background
-
-- **macOS**: `bash "${CLAUDE_PLUGIN_ROOT}/scripts/install-macos.sh"`. It installs a launchd agent that starts at
-  login, restarts if it crashes, and always runs the newest installed plugin version. Logs are in
-  `~/.claude/tg-bridge/bridge.log`. Uninstall with `bash "${CLAUDE_PLUGIN_ROOT}/scripts/uninstall-macos.sh"`.
-- **Linux**: run `node "${CLAUDE_PLUGIN_ROOT}/bridge.mjs"` under systemd `--user`, tmux or similar.
-- **Windows**: run `"${CLAUDE_PLUGIN_ROOT}/start-bridge.cmd"`, for example from Task Scheduler at logon.
+Optional keys in `config.env`: `TG_BRIDGE_ROOT` (base folder for headless runs, default home) and `TG_BRIDGE_MODE`
+(headless permission mode, default `default`).
 
 When the bridge starts, the bot sends "🟢 Bridge đã chạy".
 

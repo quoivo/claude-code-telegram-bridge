@@ -57,21 +57,10 @@ needs no Bun and no cloud service.
 
 ## Install as a Claude Code plugin (recommended)
 
-### 1. Create the bot and save its credentials
+### 1. Create the bot
 
-1. Message [@BotFather](https://t.me/BotFather), send `/newbot`, and keep the token. Press **Start** in your new bot.
-2. Message [@userinfobot](https://t.me/userinfobot) to get your numeric id. It is the chat id for private chats.
-3. Save both in `~/.claude/tg-bridge/config.env`. Type this in your own terminal, and never paste the token into a
-   Claude chat:
-
-   ```sh
-   mkdir -p ~/.claude/tg-bridge && umask 077 && cat > ~/.claude/tg-bridge/config.env <<'EOF'
-   TG_BOT_TOKEN=<token from BotFather>
-   TG_CHAT_ID=<numeric id>
-   EOF
-   ```
-
-   On Windows you can use `setx TG_BOT_TOKEN ...` and `setx TG_CHAT_ID ...` instead.
+Message [@BotFather](https://t.me/BotFather), send `/newbot`, and keep the token. You enter it in step 3, so there is
+no need to edit any file.
 
 ### 2. Install the plugin (this registers all hooks)
 
@@ -87,14 +76,30 @@ Start a new session, or run `/reload-plugins`. To be guided through the remainin
 
 ### 3. Run the bridge in the background
 
-- **macOS** installs a launchd agent. It starts at login, restarts on crash, and always runs the newest plugin version,
-  so plugin updates need no reinstall:
+- **macOS**: run this in Terminal.
   ```sh
   bash "$(ls -td ~/.claude/plugins/cache/*/telegram-bridge/*/ | head -1)scripts/install-macos.sh"
   ```
-  The log is at `~/.claude/tg-bridge/bridge.log`. To uninstall, run `scripts/uninstall-macos.sh` the same way.
-- **Linux**: run `node <plugin dir>/bridge.mjs` under `systemd --user`, tmux, or similar.
-- **Windows**: run `<plugin dir>\start-bridge.cmd`, for example from Task Scheduler at logon.
+  The installer does the following:
+  - Asks for the **bot token**. The input is hidden.
+  - Asks for your **chat id**. Leave it empty and send `/start` to your bot, and the installer reads the id for you.
+  - Checks both with Telegram, sends a test message, and saves them to `~/.claude/tg-bridge/config.env` (mode 600).
+  - Installs a launchd agent. It starts at login, restarts on crash, and always runs the newest plugin version, so
+    plugin updates need no reinstall.
+
+  When the script runs without a terminal (for example when Claude runs it for you), macOS shows input dialogs
+  instead, with the token field hidden. The token never passes through the chat.
+
+  Options:
+  - Add `--reconfigure` to enter a new token or chat id.
+  - The log is at `~/.claude/tg-bridge/bridge.log`.
+  - To uninstall, run `scripts/uninstall-macos.sh` the same way.
+- **Linux**:
+  1. Run `bash <plugin dir>/scripts/configure.sh`. It uses the same prompts.
+  2. Run `node <plugin dir>/bridge.mjs` under `systemd --user`, tmux, or similar.
+- **Windows**:
+  1. Run `setx TG_BOT_TOKEN ...` and `setx TG_CHAT_ID ...` (get the id from [@userinfobot](https://t.me/userinfobot)).
+  2. Run `<plugin dir>\start-bridge.cmd`, for example from Task Scheduler at logon.
 
 The bot greets you with 🟢. Send `/help`.
 
@@ -108,8 +113,8 @@ Telegram conversations from being cut off after 8 automatic continuations. Plugi
 1. Clone the repo: `git clone https://github.com/quoioln/claude-code-telegram-bridge.git`
 2. Copy the hooks from [`examples/settings.hooks.json`](examples/settings.hooks.json) into `~/.claude/settings.json`.
    Replace `<BRIDGE_DIR>` with the clone path, using forward slashes on Windows, and merge with your existing hooks.
-3. Save the credentials as in step 1 above, then start the bridge with `start-bridge.cmd`, `./start-bridge.sh`,
-   `npm start`, or `scripts/install-macos.sh`.
+3. Run `scripts/install-macos.sh` (macOS), or `scripts/configure.sh` followed by `./start-bridge.sh` (Linux), or
+   `setx` followed by `start-bridge.cmd` (Windows).
 
 Use either the plugin or the manual hooks, not both, or every event fires twice.
 
