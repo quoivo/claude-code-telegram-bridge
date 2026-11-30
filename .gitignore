@@ -1,0 +1,8 @@
+# Runtime data (per machine, never commit)
+state.json
+away.flag
+pending/
+inbox/
+*.log
+.env
+node_modules/

@@ -1,0 +1,36 @@
+{
+  "env": {
+    "CLAUDE_CODE_STOP_HOOK_BLOCK_CAP": "200"
+  },
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          { "type": "command", "command": "node \"<BRIDGE_DIR>/tg-hook.mjs\"", "timeout": 1900 }
+        ]
+      }
+    ],
+    "PermissionRequest": [
+      {
+        "hooks": [
+          { "type": "command", "command": "node \"<BRIDGE_DIR>/tg-hook.mjs\"", "timeout": 660 }
+        ]
+      }
+    ],
+    "Elicitation": [
+      {
+        "hooks": [
+          { "type": "command", "command": "node \"<BRIDGE_DIR>/tg-hook.mjs\"", "timeout": 1800 }
+        ]
+      }
+    ],
+    "Notification": [
+      {
+        "matcher": "permission_prompt|idle_prompt|elicitation_dialog",
+        "hooks": [
+          { "type": "command", "command": "node \"<BRIDGE_DIR>/notify.mjs\"", "timeout": 20 }
+        ]
+      }
+    ]
+  }
+}
