@@ -181,6 +181,17 @@ async function main() {
       if (old.length) { state.offset = old[old.length - 1].update_id + 1; save(); }
     } catch (e) { console.error('skip backlog:', e.message); }
   }
+  await tg('setMyCommands', { commands: [ // shows the "/" menu in the Telegram app
+    { command: 'hybrid', description: 'Vừa ở máy vừa theo dõi: reply để đánh thức phiên' },
+    { command: 'away', description: 'Vắng hẳn: trả lời mọi thứ ở đây, terminal chờ' },
+    { command: 'back', description: 'Tắt away/hybrid' },
+    { command: 'status', description: 'Chế độ, phiên đang chờ, headless' },
+    { command: 'help', description: 'Danh sách lệnh' },
+    { command: 'new', description: 'Headless: phiên mới' },
+    { command: 'cd', description: 'Headless: đổi thư mục' },
+    { command: 'mode', description: 'Headless: permission mode' },
+    { command: 'stop', description: 'Headless: dừng lệnh đang chạy' },
+  ] }).catch(e => console.error('setMyCommands:', e.message));
   await safeSend(`🟢 Bridge đã chạy.\n${statusText()}\n\nGửi /help để xem lệnh.`);
   for (;;) {
     try {

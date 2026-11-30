@@ -133,6 +133,11 @@ Use either the plugin or the manual hooks, not both, or every event fires twice.
 | `/status` | Away mode, waiting sessions, headless state. |
 | `/cd <dir>` `/new` `/resume <id>` `/mode <mode>` `/stop` | Headless controls: folder (relative to `TG_BRIDGE_ROOT`), new session, resume, permission mode, kill. |
 
+### From the terminal
+
+The modes can also be switched inside Claude Code: `/telegram-bridge:hybrid`, `/telegram-bridge:away`,
+`/telegram-bridge:back` and `/telegram-bridge:status`. Without the plugin, use `node mode.mjs hybrid|away|off|status`.
+
 ## Configuration
 
 | Variable | Default | Meaning |

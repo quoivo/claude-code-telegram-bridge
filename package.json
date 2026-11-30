@@ -1,6 +1,6 @@
 {
   "name": "claude-code-telegram-bridge",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Drive Claude Code sessions from Telegram: notifications, replies into the live session, buttons for questions, plan approval and permissions.",
   "type": "module",
   "private": true,
@@ -10,6 +10,6 @@
   },
   "scripts": {
     "start": "node bridge.mjs",
-    "check": "node --check common.mjs && node --check bridge.mjs && node --check tg-hook.mjs && node --check notify.mjs"
+    "check": "node --check common.mjs && node --check bridge.mjs && node --check tg-hook.mjs && node --check notify.mjs && node --check mode.mjs"
   }
 }

@@ -1,6 +1,6 @@
 {
   "name": "telegram-bridge",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Drive Claude Code sessions from Telegram: notifications, replies into the live session, buttons for questions, plan approval and permissions. Away and hybrid modes.",
   "author": {
     "name": "quoioln",
