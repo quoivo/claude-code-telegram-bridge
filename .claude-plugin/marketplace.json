@@ -1,0 +1,15 @@
+{
+  "name": "quoioln-telegram-bridge",
+  "description": "Telegram bridge for Claude Code",
+  "owner": {
+    "name": "quoioln",
+    "url": "https://github.com/quoioln"
+  },
+  "plugins": [
+    {
+      "name": "telegram-bridge",
+      "source": "./",
+      "description": "Drive Claude Code sessions from Telegram (notifications, replies, buttons, away and hybrid modes)."
+    }
+  ]
+}

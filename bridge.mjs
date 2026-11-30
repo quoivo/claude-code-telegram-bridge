@@ -7,14 +7,14 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import { DIR, PENDING, TOKEN, CHAT_ID, tg, send, keyboard, pendingPath, inboxPath, resolveClaude, killTree, setMode, currentMode } from './common.mjs';
+import { DIR, PENDING, TOKEN, CHAT_ID, tg, send, keyboard, pendingPath, inboxPath, resolveClaude, killTree, setMode, currentMode, userEnv } from './common.mjs';
 
 const STATE_FILE = path.join(DIR, 'state.json');
 // Base folder for headless runs and for relative `/cd <dir>`.
-const ROOT = process.env.TG_BRIDGE_ROOT || os.homedir();
+const ROOT = userEnv('TG_BRIDGE_ROOT') || os.homedir();
 const CLAUDE_BIN = resolveClaude();
 const MODES = ['default', 'acceptEdits', 'plan', 'auto', 'dontAsk'];
-const DEFAULT_MODE = process.env.TG_BRIDGE_MODE || 'default';
+const DEFAULT_MODE = userEnv('TG_BRIDGE_MODE') || 'default';
 
 if (!TOKEN || !CHAT_ID) { console.error('Missing TG_BOT_TOKEN or TG_CHAT_ID'); process.exit(1); }
 
@@ -95,7 +95,10 @@ const HELP = [
 function runClaude(prompt) {
   const args = ['-p', '--output-format', 'json', '--permission-mode', state.mode];
   if (state.sessionId) args.push('--resume', state.sessionId);
-  const child = spawn(CLAUDE_BIN, args, { cwd: state.cwd, windowsHide: true, env: { ...process.env, TG_BRIDGE_CHILD: '1' } });
+  const child = spawn(CLAUDE_BIN, args, {
+    cwd: state.cwd, windowsHide: true, detached: process.platform !== 'win32',
+    env: { ...process.env, TG_BRIDGE_CHILD: '1' },
+  });
   job = { child, startedAt: Date.now() };
   let out = '', err = '';
   child.stdout.on('data', d => { out += d; });

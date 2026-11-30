@@ -1,0 +1,42 @@
+{
+  "description": "Telegram bridge: notifications, away mode (answer from Telegram) and hybrid mode (Telegram replies wake the session)",
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}\"/tg-hook.mjs", "timeout": 1900 },
+          { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}\"/tg-hook.mjs --async", "asyncRewake": true, "timeout": 7300 }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}\"/tg-hook.mjs", "timeout": 10 }
+        ]
+      }
+    ],
+    "PermissionRequest": [
+      {
+        "hooks": [
+          { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}\"/tg-hook.mjs", "timeout": 660 }
+        ]
+      }
+    ],
+    "Elicitation": [
+      {
+        "hooks": [
+          { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}\"/tg-hook.mjs", "timeout": 1800 }
+        ]
+      }
+    ],
+    "Notification": [
+      {
+        "matcher": "permission_prompt|idle_prompt|elicitation_dialog",
+        "hooks": [
+          { "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}\"/notify.mjs", "timeout": 20 }
+        ]
+      }
+    ]
+  }
+}

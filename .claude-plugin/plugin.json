@@ -1,0 +1,13 @@
+{
+  "name": "telegram-bridge",
+  "version": "0.2.0",
+  "description": "Drive Claude Code sessions from Telegram: notifications, replies into the live session, buttons for questions, plan approval and permissions. Away and hybrid modes.",
+  "author": {
+    "name": "quoioln",
+    "url": "https://github.com/quoioln"
+  },
+  "homepage": "https://github.com/quoioln/claude-code-telegram-bridge",
+  "repository": "https://github.com/quoioln/claude-code-telegram-bridge",
+  "license": "MIT",
+  "keywords": ["telegram", "notifications", "remote", "hooks", "mobile"]
+}

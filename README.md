@@ -55,29 +55,63 @@ needs no Bun and no cloud service.
 - Claude Code with hooks support (tested on 2.1.x)
 - A Telegram bot: create one with [@BotFather](https://t.me/BotFather)
 
-## Setup
+## Install as a Claude Code plugin (recommended)
 
-1. **Create the bot.** Message @BotFather, send `/newbot`, and keep the token.
-2. **Get your chat id.** Press **Start** in your bot, then message [@userinfobot](https://t.me/userinfobot). Your
-   user id is the chat id for private chats.
-3. **Set the environment variables.** Do not put the token in files you commit.
+### 1. Create the bot and save its credentials
+
+1. Message [@BotFather](https://t.me/BotFather), send `/newbot`, and keep the token. Press **Start** in your new bot.
+2. Message [@userinfobot](https://t.me/userinfobot) to get your numeric id. It is the chat id for private chats.
+3. Save both in `~/.claude/tg-bridge/config.env`. Type this in your own terminal, and never paste the token into a
+   Claude chat:
+
    ```sh
-   # Windows
-   setx TG_BOT_TOKEN "<token>"
-   setx TG_CHAT_ID "<chat id>"
-   # macOS / Linux: add to your shell profile
-   export TG_BOT_TOKEN="<token>"
-   export TG_CHAT_ID="<chat id>"
+   mkdir -p ~/.claude/tg-bridge && umask 077 && cat > ~/.claude/tg-bridge/config.env <<'EOF'
+   TG_BOT_TOKEN=<token from BotFather>
+   TG_CHAT_ID=<numeric id>
+   EOF
    ```
-4. **Clone the repo.**
-   ```sh
-   git clone https://github.com/quoioln/claude-code-telegram-bridge.git
-   ```
-5. **Add the hooks** from [`examples/settings.hooks.json`](examples/settings.hooks.json) to `~/.claude/settings.json`.
-   Replace `<BRIDGE_DIR>` with the clone path, using forward slashes on Windows. Merge them with the hooks you
-   already have. Then run `/hooks` once in an open session, or start a new session.
-6. **Start the bridge** and keep it running: `start-bridge.cmd` on Windows, `./start-bridge.sh` elsewhere, or
-   `npm start`. The bot greets you with 🟢.
+
+   On Windows you can use `setx TG_BOT_TOKEN ...` and `setx TG_CHAT_ID ...` instead.
+
+### 2. Install the plugin (this registers all hooks)
+
+In Claude Code:
+
+```text
+/plugin marketplace add quoioln/claude-code-telegram-bridge
+/plugin install telegram-bridge@quoioln-telegram-bridge
+```
+
+Start a new session, or run `/reload-plugins`. To be guided through the remaining steps, run
+`/telegram-bridge:setup`.
+
+### 3. Run the bridge in the background
+
+- **macOS** installs a launchd agent. It starts at login, restarts on crash, and always runs the newest plugin version,
+  so plugin updates need no reinstall:
+  ```sh
+  bash "$(ls -td ~/.claude/plugins/cache/*/telegram-bridge/*/ | head -1)scripts/install-macos.sh"
+  ```
+  The log is at `~/.claude/tg-bridge/bridge.log`. To uninstall, run `scripts/uninstall-macos.sh` the same way.
+- **Linux**: run `node <plugin dir>/bridge.mjs` under `systemd --user`, tmux, or similar.
+- **Windows**: run `<plugin dir>\start-bridge.cmd`, for example from Task Scheduler at logon.
+
+The bot greets you with 🟢. Send `/help`.
+
+### 4. Recommended setting
+
+Add `"CLAUDE_CODE_STOP_HOOK_BLOCK_CAP": "200"` to the `env` block of `~/.claude/settings.json`. This keeps long
+Telegram conversations from being cut off after 8 automatic continuations. Plugins cannot set it for you.
+
+## Manual install (without the plugin system)
+
+1. Clone the repo: `git clone https://github.com/quoioln/claude-code-telegram-bridge.git`
+2. Copy the hooks from [`examples/settings.hooks.json`](examples/settings.hooks.json) into `~/.claude/settings.json`.
+   Replace `<BRIDGE_DIR>` with the clone path, using forward slashes on Windows, and merge with your existing hooks.
+3. Save the credentials as in step 1 above, then start the bridge with `start-bridge.cmd`, `./start-bridge.sh`,
+   `npm start`, or `scripts/install-macos.sh`.
+
+Use either the plugin or the manual hooks, not both, or every event fires twice.
 
 ## Usage (in Telegram)
 
@@ -98,7 +132,7 @@ needs no Bun and no cloud service.
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `TG_BOT_TOKEN`, `TG_CHAT_ID` | (required) | Bot token and the only chat allowed to control it. On Windows, user-level values set with `setx` are also read. |
+| `TG_BOT_TOKEN`, `TG_CHAT_ID` | (required) | Bot token and the only chat allowed to control it. Each setting is read from the environment, then `~/.claude/tg-bridge/config.env`, then (Windows) user-level values set with `setx`. |
 | `TG_BRIDGE_HOME` | `~/.claude/tg-bridge` | Runtime data: `state.json`, `pending/`, `inbox/`, `away.flag`. |
 | `TG_BRIDGE_ROOT` | home folder | Base folder for headless runs and `/cd`. |
 | `TG_BRIDGE_MODE` | `default` | Initial permission mode for headless runs (`default`, `acceptEdits`, `plan`, `auto`, `dontAsk`). |

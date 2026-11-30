@@ -7,6 +7,8 @@ pending/
 inbox/
 typed/
 config.env
+run-bridge.sh
+bridge.log
 *.log
 .env
 node_modules/

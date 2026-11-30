@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 
-const IS_WIN = process.platform === 'win32';
+export const IS_WIN = process.platform === 'win32';
 
 // Runtime data (state, pending questions, inbox, away flag). Never committed.
 export const DIR = process.env.TG_BRIDGE_HOME || path.join(os.homedir(), '.claude', 'tg-bridge');
@@ -15,10 +15,25 @@ export const HYBRID_FLAG = path.join(DIR, 'hybrid.flag'); // hybrid: terminal st
 export const TYPED = path.join(DIR, 'typed');             // <session_id>: last time the user typed a prompt in the terminal
 for (const d of [PENDING, INBOX, TYPED]) fs.mkdirSync(d, { recursive: true });
 
-// Reads an env var; on Windows also falls back to the user-level value (set with `setx`)
+// Optional config file <DIR>/config.env (KEY=VALUE lines). Needed on macOS/Linux, where launchd/systemd and
+// GUI-started apps do not see variables exported in your shell profile.
+export const CONFIG_FILE = path.join(DIR, 'config.env');
+function configValue(name) {
+  try {
+    for (const line of fs.readFileSync(CONFIG_FILE, 'utf8').split(/\r?\n/)) {
+      const m = line.match(/^\s*(?:export\s+)?([A-Z0-9_]+)\s*=\s*(.*)\s*$/);
+      if (m && m[1] === name) return m[2].replace(/^(['"])(.*)\1$/, '$2').trim();
+    }
+  } catch {}
+  return '';
+}
+
+// Reads a setting: process env, then config.env, then (Windows) the user-level value set with `setx`,
 // so processes started before `setx` still see it.
 export function userEnv(name) {
   if (process.env[name]) return process.env[name].trim();
+  const fromFile = configValue(name);
+  if (fromFile) return fromFile;
   if (!IS_WIN) return '';
   try {
     const out = execSync(`reg query HKCU\\Environment /v ${name}`, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
@@ -109,10 +124,22 @@ export function sessionTitle(transcriptPath) {
   return ai;
 }
 
-// Locates the Claude Code executable: CLAUDE_BIN, else the native binary behind the npm shim, else `claude` on PATH.
+// Locates the Claude Code executable: CLAUDE_BIN, else the native binary behind the npm shim (Windows),
+// else `claude` on PATH or in the usual install locations (macOS/Linux).
 export function resolveClaude() {
-  if (process.env.CLAUDE_BIN) return process.env.CLAUDE_BIN;
-  if (!IS_WIN) return 'claude';
+  const configured = userEnv('CLAUDE_BIN');
+  if (configured) return configured;
+  if (!IS_WIN) {
+    try {
+      const p = execSync('command -v claude', { encoding: 'utf8', shell: '/bin/sh', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+      if (p) return p;
+    } catch {}
+    for (const p of [path.join(os.homedir(), '.local', 'bin', 'claude'), path.join(os.homedir(), '.claude', 'local', 'claude'),
+      '/opt/homebrew/bin/claude', '/usr/local/bin/claude']) {
+      if (fs.existsSync(p)) return p;
+    }
+    return 'claude';
+  }
   try {
     const hits = execSync('where claude', { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).split(/\r?\n/).filter(Boolean);
     const exe = hits.find(h => h.toLowerCase().endsWith('.exe'));
@@ -125,7 +152,8 @@ export function resolveClaude() {
   return 'claude.exe';
 }
 
+// Kills a headless run and everything it started. On macOS/Linux the child is spawned detached (own process group).
 export function killTree(child) {
-  if (IS_WIN) { try { execSync(`taskkill /pid ${child.pid} /T /F`, { stdio: 'ignore' }); } catch {} }
-  else child.kill('SIGTERM');
+  if (IS_WIN) { try { execSync(`taskkill /pid ${child.pid} /T /F`, { stdio: 'ignore' }); } catch {} return; }
+  try { process.kill(-child.pid, 'SIGTERM'); } catch { try { child.kill('SIGTERM'); } catch {} }
 }

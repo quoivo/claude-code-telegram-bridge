@@ -1,6 +1,6 @@
 {
   "name": "claude-code-telegram-bridge",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Drive Claude Code sessions from Telegram: notifications, replies into the live session, buttons for questions, plan approval and permissions.",
   "type": "module",
   "private": true,
