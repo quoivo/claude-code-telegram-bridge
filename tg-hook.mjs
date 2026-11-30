@@ -5,14 +5,20 @@
 // - Elicitation (MCP form): one message per field (buttons for enum/boolean, reply text otherwise).
 import fs from 'node:fs';
 import path from 'node:path';
-import { TOKEN, CHAT_ID, isAway, send, tg, cut, sessionTitle, keyboard, pendingPath, inboxPath } from './common.mjs';
+// - Hybrid mode (/hybrid), run with --async as an asyncRewake Stop hook: the terminal stays free; a Telegram reply
+//   wakes Claude (exit 2 + stderr). Typing a prompt in the terminal (UserPromptSubmit) cancels the wait.
+import { TOKEN, CHAT_ID, DIR, isAway, isHybrid, markTyped, lastTyped, send, tg, cut, sessionTitle, keyboard, pendingPath, inboxPath } from './common.mjs';
 
 const STOP_WAIT_MIN = Number(process.env.TG_STOP_WAIT_MIN || 30);
 const ASK_WAIT_MIN = Number(process.env.TG_PERM_WAIT_MIN || 10);
+const HYBRID_WAIT_MIN = Number(process.env.TG_HYBRID_WAIT_MIN || 120);
+const ASYNC = process.argv.includes('--async');
 
 const raw = fs.readFileSync(0, 'utf8');
 let input; try { input = JSON.parse(raw); } catch { process.exit(0); }
-if (process.env.TG_BRIDGE_CHILD || !isAway() || !TOKEN || !CHAT_ID) process.exit(0);
+if (process.env.TG_BRIDGE_CHILD || !TOKEN || !CHAT_ID) process.exit(0);
+if (input.hook_event_name === 'UserPromptSubmit') { if (isHybrid()) markTyped(input.session_id); process.exit(0); }
+if (ASYNC ? (input.hook_event_name !== 'Stop' || !isHybrid()) : !isAway()) process.exit(0);
 
 const proj = input.cwd ? path.basename(input.cwd) : '?';
 const title = input.transcript_path ? sessionTitle(input.transcript_path) : null;
@@ -61,6 +67,34 @@ async function onStop() {
   if (a?.text) {
     await done(a.id, '▶️ Đã chuyển vào phiên.');
     out({ decision: 'block', reason: `Tin nhắn mới từ người dùng (gửi qua Telegram): ${a.text}` });
+  }
+}
+
+// Hybrid: runs in the background (asyncRewake). Exit code 2 with the reply on stderr wakes Claude in the same session.
+async function onStopHybrid() {
+  const started = Date.now();
+  const latestFile = path.join(DIR, `latest-${String(input.session_id).replace(/[^\w-]/g, '_')}`);
+  const id = await send(`${header}\n\nClaude: ${cut(input.last_assistant_message || '(không có nội dung)', 3300)}\n\n↩️ Reply để tiếp tục phiên. Terminal vẫn dùng được, gõ ở terminal thì tin này tự huỷ.`);
+  fs.writeFileSync(latestFile, String(id)); // a newer turn of the same session supersedes this one
+  fs.writeFileSync(pendingPath(id), JSON.stringify({ session: input.session_id, kind: 'Stop-hybrid', proj, title, created: started }));
+  const deadline = started + HYBRID_WAIT_MIN * 60000;
+  try {
+    while (Date.now() < deadline) {
+      if (fs.existsSync(inboxPath(id))) {
+        const { text } = JSON.parse(fs.readFileSync(inboxPath(id), 'utf8'));
+        fs.rmSync(inboxPath(id), { force: true });
+        if (!text) continue;
+        await send('▶️ Đã đánh thức phiên.', { reply_to_message_id: id }).catch(() => {});
+        process.stderr.write(`Tin nhắn mới từ người dùng gửi qua Telegram, xử lý như một prompt của người dùng: ${text}`);
+        process.exitCode = 2;
+        return;
+      }
+      if (!isHybrid() || lastTyped(input.session_id) > started) return;
+      try { if (fs.readFileSync(latestFile, 'utf8') !== String(id)) return; } catch {}
+      await new Promise(r => setTimeout(r, 1500));
+    }
+  } finally {
+    fs.rmSync(pendingPath(id), { force: true });
   }
 }
 
@@ -149,7 +183,7 @@ async function onElicitation() {
 
 try {
   const ev = input.hook_event_name;
-  if (ev === 'Stop') await onStop();
+  if (ev === 'Stop') await (ASYNC ? onStopHybrid() : onStop());
   else if (ev === 'PermissionRequest') {
     if (input.tool_name === 'AskUserQuestion') await onAskUserQuestion(input.tool_input || {});
     else if (input.tool_name === 'ExitPlanMode') await onExitPlanMode(input.tool_input || {});
@@ -158,4 +192,4 @@ try {
 } catch (e) {
   if (process.env.TG_NOTIFY_DEBUG) console.error(e);
 }
-process.exit(0);
+process.exit(process.exitCode || 0);

@@ -7,7 +7,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import { DIR, PENDING, AWAY_FLAG, TOKEN, CHAT_ID, tg, send, isAway, keyboard, pendingPath, inboxPath, resolveClaude, killTree } from './common.mjs';
+import { DIR, PENDING, TOKEN, CHAT_ID, tg, send, keyboard, pendingPath, inboxPath, resolveClaude, killTree, setMode, currentMode } from './common.mjs';
 
 const STATE_FILE = path.join(DIR, 'state.json');
 // Base folder for headless runs and for relative `/cd <dir>`.
@@ -69,7 +69,7 @@ async function handleCallback(cq) {
 function statusText() {
   const pend = pendingList();
   return [
-    `Chế độ vắng mặt: ${isAway() ? 'BẬT (phiên terminal gửi tin và chờ reply)' : 'tắt'}`,
+    `Chế độ: ${{ away: 'AWAY (terminal chờ, trả lời mọi thứ trên Telegram)', hybrid: 'HYBRID (terminal vẫn dùng được, reply để đánh thức phiên)', off: 'tắt' }[currentMode()]}`,
     `Phiên terminal đang chờ: ${pend.length ? pend.map(p => `${p.proj}${p.title ? ` – ${p.title}` : ''} (${p.kind})`).join('; ') : 'không có'}`,
     '',
     `Headless – thư mục: ${state.cwd}`,
@@ -80,8 +80,9 @@ function statusText() {
 
 const HELP = [
   'Phiên terminal đang mở:',
-  '/away  bật chế độ vắng mặt: khi Claude trả lời xong hoặc cần duyệt, tin được gửi lên đây và phiên chờ bạn reply',
-  '/back  tắt chế độ vắng mặt, trả terminal về bình thường',
+  '/away  vắng hẳn: trả lời xong, câu hỏi, duyệt quyền, kế hoạch đều trả lời ở đây (terminal chờ)',
+  '/hybrid  vừa ở máy vừa theo dõi: terminal dùng bình thường, reply ở đây để đánh thức phiên',
+  '/back  tắt cả hai',
   'Reply một tin của phiên = gửi tiếp vào đúng phiên đó. Duyệt quyền: reply "ok" hoặc "no <lý do>".',
   'Tin thường (không reply) khi có phiên đang chờ = gửi vào phiên chờ gần nhất.',
   '',
@@ -132,8 +133,9 @@ async function handle(msg) {
   switch (cmd.toLowerCase()) {
     case '/start': case '/help': return safeSend(HELP);
     case '/status': return safeSend(statusText());
-    case '/away': fs.writeFileSync(AWAY_FLAG, String(Date.now())); return safeSend('🚶 Đã bật chế độ vắng mặt. Phiên terminal nào trả lời xong hoặc cần duyệt sẽ gửi tin lên đây.');
-    case '/back': fs.rmSync(AWAY_FLAG, { force: true }); return safeSend('🏠 Đã tắt chế độ vắng mặt. Các phiên đang chờ được trả về terminal.');
+    case '/away': setMode('away'); return safeSend('🚶 AWAY: phiên trả lời xong, câu hỏi, duyệt quyền, kế hoạch đều gửi lên đây và terminal chờ bạn trả lời.');
+    case '/hybrid': setMode('hybrid'); return safeSend('🔀 HYBRID: terminal vẫn dùng bình thường. Phiên trả lời xong sẽ gửi lên đây, reply để đánh thức phiên. Duyệt quyền và câu hỏi trả lời ở terminal (ở đây chỉ báo).');
+    case '/back': setMode('off'); return safeSend('🏠 Đã tắt. Các phiên đang chờ được trả về terminal.');
     case '/new': state.sessionId = null; save(); return safeSend('Headless: đã chuyển sang phiên mới.');
     case '/stop':
       if (!job) return safeSend('Không có lệnh headless nào đang chạy.');

@@ -6,7 +6,15 @@
     "Stop": [
       {
         "hooks": [
-          { "type": "command", "command": "node \"<BRIDGE_DIR>/tg-hook.mjs\"", "timeout": 1900 }
+          { "type": "command", "command": "node \"<BRIDGE_DIR>/tg-hook.mjs\"", "timeout": 1900 },
+          { "type": "command", "command": "node \"<BRIDGE_DIR>/tg-hook.mjs\" --async", "asyncRewake": true, "timeout": 7300 }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          { "type": "command", "command": "node \"<BRIDGE_DIR>/tg-hook.mjs\"", "timeout": 10 }
         ]
       }
     ],

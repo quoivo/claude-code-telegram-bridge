@@ -2,10 +2,12 @@
 // and, for permission prompts, the pending tool call. Silent in away mode (tg-hook.mjs handles that).
 import fs from 'node:fs';
 import path from 'node:path';
-import { TOKEN, CHAT_ID, isAway, send, cut, transcriptTail } from './common.mjs';
+import { TOKEN, CHAT_ID, isAway, isHybrid, send, cut, transcriptTail } from './common.mjs';
 
 let input; try { input = JSON.parse(fs.readFileSync(0, 'utf8')); } catch { process.exit(0); }
 if (!TOKEN || !CHAT_ID || process.env.TG_BRIDGE_CHILD || isAway()) process.exit(0);
+// Hybrid: the async Stop hook already sent Claude's reply; keep only prompts that need you at the terminal.
+if (isHybrid() && input.notification_type === 'idle_prompt') process.exit(0);
 
 let custom = null, ai = null, prompt = null, reply = null, tool = null;
 if (input.transcript_path) {

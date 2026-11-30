@@ -5,8 +5,11 @@ It uses only Claude Code [hooks](https://code.claude.com/docs/en/hooks), a Teleg
 needs no Bun and no cloud service.
 
 - **Notifications**: when Claude waits for you, you get the session name, your last prompt and Claude's last reply.
-- **Reply into the live session**: in away mode, reply to a message and the text goes into the *same* terminal
-  session, and Claude continues working there.
+- **Reply into the live session**: reply to a message and the text goes into the *same* terminal session, and
+  Claude continues working there.
+- **Two modes**:
+  - `/away`: everything is answered from Telegram, and the terminal waits.
+  - `/hybrid`: the terminal stays fully usable, and a Telegram reply wakes the session.
 - **Buttons for dialogs**:
   - `AskUserQuestion`: single choice, multi-select, or free-text "Other".
   - Plan approval (`ExitPlanMode`): approve, or reply with feedback.
@@ -28,8 +31,16 @@ needs no Bun and no cloud service.
                   └──────────── inbox/<msg>.json ◀── bridge writes the answer
 ```
 
-- `tg-hook.mjs` only does something in **away mode** (`/away`). Otherwise it exits immediately and the terminal
-  works as usual.
+- `tg-hook.mjs` does nothing unless a mode is on. Otherwise it exits immediately and the terminal works as usual.
+- **Hybrid mode** (`/hybrid`):
+  - A second `Stop` hook runs with `asyncRewake`. It sends Claude's reply and waits in the background, so you can
+    keep typing in the terminal.
+  - When a Telegram reply arrives, the hook exits with code 2 and Claude Code wakes the session with your text.
+  - Typing a prompt in the terminal (seen by the `UserPromptSubmit` hook), or a newer turn of the same session,
+    cancels the wait.
+  - Permission prompts and questions stay in the terminal. Telegram only notifies you, because a hook cannot answer
+    a dialog without holding it.
+- **Away mode** (`/away`) works as follows.
 - On `Stop` it sends Claude's reply and waits for your answer. When the answer arrives, the hook returns
   `{"decision":"block","reason":"<your text>"}` and Claude keeps going in the same session.
 - On `PermissionRequest` and `Elicitation` it answers the dialog for you.
@@ -72,8 +83,9 @@ needs no Bun and no cloud service.
 
 | Command / action | Effect |
 |---|---|
-| `/away` | Away mode on. Sessions send their replies and dialogs to Telegram and wait for you. |
-| `/back` | Away mode off. Waiting sessions return to the terminal immediately. |
+| `/away` | Away mode. Sessions send their replies and dialogs to Telegram, and the terminal waits for you. |
+| `/hybrid` | Hybrid mode. The terminal stays usable, replies are sent to Telegram, and a Telegram reply wakes the session. Dialogs are only notified. |
+| `/back` | Both modes off. Waiting sessions return to the terminal immediately. |
 | Reply to a session message | Text goes into that session, and Claude continues. |
 | Plain message, while a session waits | Goes to the most recent waiting session. |
 | Tap a button | Answers the question, plan approval, permission or form field. |
@@ -92,6 +104,7 @@ needs no Bun and no cloud service.
 | `TG_BRIDGE_MODE` | `default` | Initial permission mode for headless runs (`default`, `acceptEdits`, `plan`, `auto`, `dontAsk`). |
 | `CLAUDE_BIN` | auto-detected | Path to the Claude Code executable. |
 | `TG_STOP_WAIT_MIN` | `30` | Minutes a finished turn waits for your reply in away mode. |
+| `TG_HYBRID_WAIT_MIN` | `120` | Minutes a hybrid-mode message stays answerable. |
 | `TG_PERM_WAIT_MIN` | `10` | Minutes a question, plan or permission waits before falling back to the terminal. |
 | `CLAUDE_CODE_STOP_HOOK_BLOCK_CAP` | `8` (Claude Code) | Raise it (the example sets 200) so long back-and-forth conversations from Telegram are not cut off. |
 | `TG_NOTIFY_DEBUG` | unset | Print errors from the hooks to stderr. |

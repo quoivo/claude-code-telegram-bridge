@@ -1,8 +1,12 @@
 # Runtime data (per machine, never commit)
 state.json
 away.flag
+hybrid.flag
+latest-*
 pending/
 inbox/
+typed/
+config.env
 *.log
 .env
 node_modules/
